@@ -51,7 +51,8 @@
     el.guncelle(c);
     return el;
   }
-  const ust = (a, b) => h('div', { class: 'ust' }, h('span', {}, a), h('span', {}, b));
+  // Oyun ekranlarının başlığı. Çık: oyun kayıtlı kalır, ana ekrandan devam edilir.
+  const ust = (a, b) => h('div', { class: 'ust oyun' }, metinli('Çık', () => back()), h('span', {}, a), h('span', {}, b));
   const tur = () => `${game.round} / ${G.ROUNDS}`;
 
   function step(fn) {
@@ -173,7 +174,7 @@
 
   // --- 4. El değiştirme ---
   function handoff(i, h1, text, fn) {
-    goster('o' + i, h('div', { class: 'it' }, h('h1', { class: 'tek' }, h1), h('h2', { class: 'tek' }, `Sıra: ${game.players[i]}`), text && h('p', {}, text)),
+    goster('o' + i, ust('', tur()), h('div', { class: 'it' }, h('h1', { class: 'tek' }, h1), h('h2', { class: 'tek' }, `Sıra: ${game.players[i]}`), text && h('p', {}, text)),
       dugme('Telefon bende', step(fn)));
   }
 
