@@ -62,3 +62,10 @@ test('kartlar: en az 150, tekrarsız, kısa', () => {
   assert.equal(new Set(all.map(c => [...c].sort().join('|'))).size, all.length);
   for (const c of all) { assert.equal(c.length, 2); for (const x of c) assert.ok(x && x.length <= 30, x); }
 });
+test('hedefi yalnız ipucu aşamasında çark belirler', () => {
+  const s = start(); const t0 = s.target;
+  G.setTarget(s, 33); assert.equal(s.target, t0);
+  G.showTarget(s); G.setTarget(s, 33.3); assert.equal(s.target, 33.3);
+  G.setTarget(s, 130); assert.equal(s.target, 95); G.setTarget(s, NaN); assert.equal(s.target, 95);
+  G.giveClue(s, 'x'); G.setTarget(s, 50); assert.equal(s.target, 95);
+});

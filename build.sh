@@ -8,7 +8,7 @@ BT="$SDK/build-tools/36.0.0"; JAR="$SDK/platforms/android-36/android.jar"
 rm -rf build; mkdir -p build/classes build/dex
 "$BT/aapt2" compile --dir app/res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest app/AndroidManifest.xml -A app/assets \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 2 --version-name 1.1 build/res.zip
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 3 --version-name 1.2 build/res.zip
 javac -encoding UTF-8 -source 17 -target 17 -nowarn -classpath "$JAR" -d build/classes app/java/com/aynikafa/game/*.java
 java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 jar ufM build/base.apk -C build/dex classes.dex

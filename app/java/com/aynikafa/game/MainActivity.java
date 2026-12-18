@@ -15,10 +15,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0F2A33);
+        web.setBackgroundColor(0xFFF3F5FC);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Haptics(), "Native");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");

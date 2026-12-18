@@ -15,3 +15,10 @@ Kurallar
 
 Adımlar: game.js + testler -> cards.js -> ui.js/style.css -> tarayıcıda baştan sona oyun -> build.sh ile imzalı APK.
 Kapsam dışı: çevrimiçi oyun, hesap, mağaza yayını.
+
+## 1.2
+- Görünüm, aynı geliştiricinin "Aynı Kafa" uygulamasının görsel dilini izler; çark kutu oyunu tarzındadır.
+- Çarkı ipucu veren çevirir; hedef çarkın durduğu yerdir (5..95). Perde istendiği an açılıp kapanır.
+- Dönen noktalar eşit aralıklıdır, perde kapalıyken hedefi ele vermez.
+- Tahmin ekranında hedef sayfaya hiç çizilmez.
+- Sesler dosyasız, Web Audio ile üretilir; ana ekrandan kapatılır.

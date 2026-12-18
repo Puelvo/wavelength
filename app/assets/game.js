@@ -47,6 +47,10 @@
     draw(s); s.swapped = true;
     return true;
   }
+  // Çarkı ipucu veren çevirir; hedef çarkın durduğu yerdir.
+  function setTarget(s, t) {
+    if (s.phase === 'clue' && Number.isFinite(t)) s.target = Math.max(5, Math.min(95, t));
+  }
   function giveClue(s, text) {
     if (s.phase !== 'clue') return;
     s.clue = String(text).trim(); s.phase = 'handoffGuesser';
@@ -75,6 +79,6 @@
     return s;
   }
 
-  const api = { ROUNDS, BANDS, key, points, newTarget, newGame, showTarget, swap, giveClue, startGuess, makeGuess, next, score, resume };
+  const api = { ROUNDS, BANDS, key, points, newTarget, newGame, showTarget, setTarget, swap, giveClue, startGuess, makeGuess, next, score, resume };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(this);

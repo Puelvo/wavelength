@@ -1,8 +1,10 @@
 <resources>
-  <color name="night">#0F2A33</color>
-  <style name="App" parent="android:Theme.Material.NoActionBar">
-    <item name="android:windowBackground">@color/night</item>
-    <item name="android:statusBarColor">@color/night</item>
-    <item name="android:navigationBarColor">@color/night</item>
+  <color name="zemin">#F3F5FC</color>
+  <color name="murekkep">#1C1B3A</color>
+  <color name="govde">#232A5C</color>
+  <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/zemin</item>
+    <item name="android:statusBarColor">@color/murekkep</item>
+    <item name="android:navigationBarColor">@color/murekkep</item>
   </style>
 </resources>

@@ -2,45 +2,69 @@
   const app = document.getElementById('app');
   const G = window.Game, { GENEL, BIZ } = window.Cards;
 
-  // --- Kayıt ---
+  // --- Kayıt (anahtarlar eski sürümle aynı) ---
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   let names = load('names', ['', '']);
   let decks = load('decks', { genel: true, biz: true, kendi: true });
   let own = load('own', []);
   let game = G.resume(load('game', null));
-  let screen = 'home', isRecord = false;
+  let screen = 'home', isRecord = false, timers = [];
 
   const buzz = n => { try { window.Native && window.Native.buzz(n); } catch (_) {} };
+  const pool = () => [...(decks.genel ? GENEL : []), ...(decks.biz ? BIZ : []), ...(decks.kendi ? own : [])];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
 
-  // --- DOM yardımcısı: metin her zaman textContent ile girer ---
+  // --- DOM yardımcıları: kullanıcı metni yalnız textContent / çocuk düğüm olarak girer ---
   function h(tag, props, ...kids) {
     const e = document.createElement(tag);
-    for (const k in props || {}) {
-      if (k === 'class') e.className = props[k];
-      else if (k in e) e[k] = props[k];
-      else e.setAttribute(k, props[k]);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) e.setAttribute(k, v);
     }
-    for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+    e.append(...kids.flat().filter(c => c != null && c !== false));
     return e;
   }
-  const btn = (text, onclick, cls = 'primary') => h('button', { type: 'button', class: cls, onclick }, text);
-  const who = i => h('span', { class: 'who p' + i }, game.players[i]);
-  const ends = c => h('div', { class: 'ends' }, h('div', {}, h('span', {}, '← ' + c[0])), h('div', {}, h('span', {}, c[1] + ' →')));
-  const bar = () => h('div', { class: 'row between mute' },
-    h('span', {}, `Tur ${game.round}/${G.ROUNDS}`), h('span', {}, `${G.score(game)} puan`));
+  const dugme = (text, fn, cls = '') => h('button', { type: 'button', class: 'dugme ' + cls, onclick: fn }, text);
+  const metinli = (text, fn) => h('button', { type: 'button', class: 'metinli', onclick: fn }, text);
 
-  function show(...kids) { app.replaceChildren(...kids); window.scrollTo(0, 0); }
+  // Uzun isim alt satıra geçmesin: sığana kadar yazı küçülür.
+  function sigdir(e) {
+    let s = parseFloat(getComputedStyle(e).fontSize);
+    while (e.scrollWidth > e.clientWidth && s > 9) e.style.fontSize = --s + 'px';
+  }
+  // Ekranı değiştirir; önceki ekranın zamanlayıcıları iptal edilir.
+  function goster(cls, ...nodes) {
+    timers.forEach(clearTimeout); timers = [];
+    document.body.className = cls || '';
+    app.className = '';
+    app.replaceChildren(...nodes.filter(Boolean));
+    window.scrollTo(0, 0);
+    app.querySelectorAll('.tek').forEach(sigdir);
+  }
+
+  // Çarkın iki ucu; guncelle(kart) yerinde değiştirir.
+  function uclar(c) {
+    const l = h('div'), r = h('div'), el = h('div', { class: 'uclar' }, l, r);
+    el.guncelle = k => { l.textContent = '←\u00a0' + k[0]; r.textContent = k[1] + '\u00a0→'; };
+    el.guncelle(c);
+    return el;
+  }
+  const ust = (a, b) => h('div', { class: 'ust' }, h('span', {}, a), h('span', {}, b));
+  const tur = () => `${game.round} / ${G.ROUNDS}`;
+
   function step(fn) {
     return () => {
       fn();
-      if (game.phase === 'clue') {
-        const k = G.key(game.card);
-        save('seen', [...load('seen', []).filter(x => x !== k), k].slice(-400));
-      }
+      if (game.phase === 'clue') markSeen();
       if (game.phase === 'done') finish(); else save('game', game);
       render();
     };
+  }
+  function markSeen() {
+    const k = G.key(game.card);
+    save('seen', [...load('seen', []).filter(x => x !== k), k].slice(-400));
   }
   function finish() {
     const best = load('best', 0), s = G.score(game);
@@ -49,46 +73,70 @@
     localStorage.removeItem('game');
   }
 
-  const pool = () => [...(decks.genel ? GENEL : []), ...(decks.biz ? BIZ : []), ...(decks.kendi ? own : [])];
-
-  // --- Ekranlar ---
+  // --- 1. Ana ekran ---
   function home() {
     const best = load('best', 0);
-    const start = btn('Yeni oyun', () => {
-      names = inputs.map(i => i.value.trim());
-      save('names', names);
-      game = G.newGame([names[0] || 'Birinci', names[1] || 'İkinci'], pool(), load('seen', []));
-      save('game', game);
-      screen = 'game'; render();
-    }, game ? 'secondary' : 'primary');
-    const inputs = [0, 1].map(i => h('input', { type: 'text', value: names[i] || '', maxLength: 14, placeholder: 'İsim', autocomplete: 'off' }));
-    const warn = h('p', { class: 'mute' });
-    const check = () => { start.disabled = !pool().length; warn.textContent = pool().length ? '' : 'Başlamak için kartı olan bir deste seç.'; };
-    const deck = (k, label, n) => h('label', { class: 'deck' },
-      h('input', { type: 'checkbox', checked: decks[k], onchange: e => { decks[k] = e.target.checked; save('decks', decks); check(); } }),
-      h('span', {}, label), h('small', {}, n + ' kart'));
-    check();
-    show(h('div', { class: 'screen' },
-      h('h1', {}, 'Wavelength'),
-      Dial({ target: 64 }),
-      h('p', {}, 'Biriniz ipucu verir, diğeriniz ibreyi çevirir. Bakalım ne kadar aynı kafadasınız.'),
-      best > 0 && h('p', { class: 'mute' }, `Rekorunuz: ${best}/40`),
-      game && btn(`Devam et (tur ${game.round}/${G.ROUNDS})`, () => { game = G.resume(game); screen = 'game'; render(); }),
-      h('div', { class: 'row' }, inputs.map((n, i) => h('label', { class: 'field p' + i }, `${i + 1}. oyuncu`, n))),
-      h('div', {}, deck('genel', 'Genel', GENEL.length), deck('biz', 'Biz (ikinize özel)', BIZ.length), deck('kendi', 'Kendi kartlarımız', own.length)),
-      warn, start,
-      btn('Kendi kartlarımızı düzenle', () => { screen = 'cards'; render(); }, 'link'),
-      h('details', {}, h('summary', {}, 'Nasıl oynanır?'), h('ol', {},
-        h('li', {}, 'İpucu veren, kadrandaki renkli hedefi gizlice görür.'),
-        h('li', {}, 'İki uç arasında tam o noktaya denk gelen bir ipucu yazar ya da söyler. Sayı ve yön söylemek yok.'),
-        h('li', {}, 'Diğeri ibreyi çevirip tahmin eder. Yakınlığa göre 4, 3 veya 2 puan alırsınız.'),
-        h('li', {}, 'Roller her tur değişir. 10 turda ortak puanınızı yükseltmeye çalışın.')))));
+    const field = i => h('input', { type: 'text', maxlength: 14, value: names[i] || '', autocomplete: 'off',
+      oninput: e => { names[i] = e.target.value.trim(); save('names', names); } });
+    const a = field(0), b = field(1);
+    const hata = h('p', { class: 'hata', role: 'alert' });
+    const start = () => {
+      const n = [a.value.trim(), b.value.trim()];
+      if (!n[0] || !n[1]) { hata.textContent = 'İki ismi de yazın.'; return; }
+      if (n[0].toLocaleLowerCase('tr') === n[1].toLocaleLowerCase('tr')) { hata.textContent = 'İsimler farklı olsun ki sıra karışmasın.'; return; }
+      names = n; save('names', names); screen = 'decks'; render();
+    };
+    const how = h('div', { class: 'nasil', hidden: true }, h('ol', {},
+      h('li', {}, 'İpucu veren çarkı çevirip bırakır, perdeyi açıp renkli hedefe gizlice bakar.'),
+      h('li', {}, 'İki uç arasında tam o noktaya denk gelen bir ipucu yazar ya da söyler. Sayı ve yön söylemek yok.'),
+      h('li', {}, 'Diğeri ibreyi çevirip tahmin eder. Yakınlığa göre 4, 3 veya 2 puan alırsınız.'),
+      h('li', {}, 'Roller her tur değişir. 10 turda ortak puanınızı yükseltmeye çalışın.')));
+    const howBtn = h('button', { type: 'button', class: 'metinli', 'aria-expanded': 'false',
+      onclick: () => { how.hidden = !how.hidden; howBtn.setAttribute('aria-expanded', String(!how.hidden)); } }, 'Nasıl oynanır?');
+    const ses = h('button', { type: 'button', class: 'metinli' });
+    const sesYaz = () => { ses.textContent = 'Ses: ' + (window.Ses && window.Ses.acik ? 'açık' : 'kapalı'); };
+    ses.onclick = () => { if (window.Ses) window.Ses.ayarla(!window.Ses.acik); sesYaz(); };
+    sesYaz();
+    goster('', h('div', { class: 'it' },
+      h('div', { class: 'isaret' }, Dial({ target: 50, cover: false, guess: null })),
+      h('h1', { class: 'tek' }, 'Wavelength'),
+      h('p', {}, 'Biriniz çarkı çevirip ipucu verir, diğeriniz ibreyi çevirip tahmin eder.'),
+      h('div', { class: 'yan' }, h('label', { class: 'i0' }, 'Birinci oyuncu', a), h('label', { class: 'i1' }, 'İkinci oyuncu', b)),
+      hata, best > 0 && h('p', { class: 'kucuk' }, `Rekorunuz: ${best}/40`)),
+      game && dugme(`Devam et (tur ${game.round}/${G.ROUNDS})`, () => { game = G.resume(game); screen = 'game'; render(); }),
+      dugme('Desteleri seç', start, game ? 'bos' : ''),
+      dugme('Sadece çark', () => { screen = 'cark'; window.CarkModu(goster, () => { screen = 'home'; render(); }); }, 'bos'),
+      h('div', { class: 'yan orta' }, metinli('Kendi kartlarımız', () => { screen = 'cards'; render(); }), howBtn, ses),
+      how);
   }
 
+  // --- 2. Deste seçimi ---
+  function decksScreen() {
+    const list = [['genel', 'Genel', GENEL.length], ['biz', 'Biz', BIZ.length], ...(own.length ? [['kendi', 'Kendi kartlarımız', own.length]] : [])];
+    const bilgi = h('p', { class: 'kucuk', role: 'status' });
+    const basla = dugme('Oyunu başlat', () => {
+      game = G.newGame(names.slice(), pool(), load('seen', []));
+      save('game', game); screen = 'game'; render();
+    });
+    const boxes = list.map(([k, ad, n]) => h('button', { type: 'button', class: 'konu',
+      onclick: () => { decks[k] = !decks[k]; tazele(); } }, ad, h('span', {}, n + ' kart')));
+    function tazele() {
+      save('decks', decks);
+      boxes.forEach((b, i) => b.setAttribute('aria-pressed', String(!!decks[list[i][0]])));
+      const n = pool().length;
+      basla.disabled = !n;
+      bilgi.textContent = n ? `${n} kart arasından ${Math.min(G.ROUNDS, n)} tur oynanacak.` : 'En az bir deste seçin.';
+    }
+    goster('', h('div', { class: 'ust' }, metinli('Geri', back)),
+      h('div', { class: 'it' }, h('h2', {}, 'Hangi kartlarla oynayalım?'), h('div', { class: 'konular' }, boxes), bilgi), basla);
+    tazele();
+  }
+
+  // --- 3. Kendi kartlarımız ---
   function cards() {
-    const l = h('input', { type: 'text', maxLength: 30, autocomplete: 'off', placeholder: 'Örn. Annem kızar' });
-    const r = h('input', { type: 'text', maxLength: 30, autocomplete: 'off', placeholder: 'Örn. Annem bayılır' });
-    const msg = h('p', { class: 'mute', role: 'status' });
+    const l = h('input', { type: 'text', maxlength: 30, autocomplete: 'off', placeholder: 'Örn. Annem kızar' });
+    const r = h('input', { type: 'text', maxlength: 30, autocomplete: 'off', placeholder: 'Örn. Annem bayılır' });
+    const msg = h('p', { class: 'hata', role: 'status' });
     const add = e => {
       e.preventDefault();
       const c = [l.value.trim(), r.value.trim()];
@@ -96,71 +144,109 @@
       if ([...GENEL, ...BIZ, ...own].some(x => G.key(x) === G.key(c))) { msg.textContent = 'Bu kart zaten var.'; return; }
       own.unshift(c); save('own', own); cards();
     };
-    show(h('div', { class: 'screen' },
-      h('div', { class: 'row between' }, h('h2', {}, 'Kendi kartlarımız'), btn('Geri', back, 'link')),
-      h('form', { class: 'screen', style: 'min-height:0;padding:0;width:100%', onsubmit: add },
-        h('label', { class: 'field' }, 'Sol uç', l), h('label', { class: 'field' }, 'Sağ uç', r), msg,
-        h('button', { type: 'submit', class: 'primary' }, 'Kartı ekle')),
-      own.length ? h('ul', { class: 'history' }, own.map((c, i) => h('li', {}, h('span', {}, `${c[0]} ↔ ${c[1]}`),
-        h('button', { type: 'button', class: 'link', 'aria-label': `${c[0]} ↔ ${c[1]} kartını sil`, onclick: () => { own.splice(i, 1); save('own', own); cards(); } }, 'Sil'))))
-        : h('p', { class: 'mute' }, 'Henüz kart yok. Aranızdaki şakalardan iyi kart çıkar.')));
+    goster('', h('div', { class: 'ust' }, metinli('Geri', back)),
+      h('div', { class: 'it' }, h('h2', {}, 'Kendi kartlarımız'),
+        h('form', { class: 'it', onsubmit: add },
+          h('label', {}, 'Sol uç', l), h('label', {}, 'Sağ uç', r), msg, h('button', { type: 'submit', class: 'dugme' }, 'Kartı ekle')),
+        own.length ? h('div', { class: 'liste' }, own.map((c, i) => h('div', { class: 'satir' }, h('span', {}, `${c[0]} ↔ ${c[1]}`),
+          h('button', { type: 'button', class: 'metinli', 'aria-label': `${c[0]} ↔ ${c[1]} kartını sil`,
+            onclick: () => { own.splice(i, 1); save('own', own); cards(); } }, 'Sil'))))
+          : h('p', {}, 'Henüz kart yok. Aranızdaki şakalardan iyi kart çıkar.')));
   }
 
-  function handoff(i, text, action, fn) {
-    show(h('div', { class: 'screen handoff p' + i },
-      h('p', {}, `Tur ${game.round}/${G.ROUNDS}`), h('div', { class: 'grow' }),
-      h('p', {}, 'Telefonu al,'), h('div', { class: 'big' }, game.players[i]), h('p', {}, text),
-      h('div', { class: 'grow' }), btn(action, step(fn))));
+  // --- 4. El değiştirme ---
+  function handoff(i, h1, text, fn) {
+    goster('o' + i, h('div', { class: 'it' }, h('h1', { class: 'tek' }, h1), h('h2', { class: 'tek' }, `Sıra: ${game.players[i]}`), text && h('p', {}, text)),
+      dugme('Telefon bende', step(fn)));
   }
 
   const phases = {
-    handoffGiver: () => handoff(game.giver, `İpucunu sen vereceksin. ${game.players[1 - game.giver]} ekrana bakmasın.`, 'Hedefi göster', () => G.showTarget(game)),
+    handoffGiver: () => handoff(game.giver, 'Çark sende', `${game.players[1 - game.giver]} ekrana bakmasın.`, () => G.showTarget(game)),
+    handoffGuesser: () => handoff(1 - game.giver, 'Telefonu ver', '', () => G.startGuess(game)),
+
+    // --- 5. İpucu ---
     clue() {
-      const input = h('input', { type: 'text', maxLength: 40, autocomplete: 'off', enterkeyhint: 'done', placeholder: 'Bir kelime, isim, an…' });
-      const go = btn('Sesli söyleyeceğim', step(() => G.giveClue(game, input.value)));
+      const input = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'İpucu', placeholder: 'İpucun: kelime, isim, an…' });
+      const hint = h('p', { class: 'kucuk orta-yazi' });
+      let busy = false, seenOpen = false, dial;
+      const go = dugme('Sesli söyleyeceğim', step(() => G.giveClue(game, input.value)));
+      const toggle = dugme('Perdeyi aç', () => { dial.setOpen(!dial.isOpen()); opened(dial.isOpen()); }, 'bos');
+      const ends = uclar(game.card);
+      const sync = () => {
+        go.disabled = busy || !seenOpen;
+        hint.textContent = !busy && seenOpen ? 'Ortadaki 4’e uyan bir ipucu ver. İstersen çarkı yine çevir.' : 'Çarkı çevir, istediğin an durdur. Sonra perdeyi açıp hedefe bak.';
+      };
+      function opened(o) { toggle.textContent = o ? 'Perdeyi kapat' : 'Perdeyi aç'; if (o && !busy) seenOpen = true; sync(); }
+      let saved = game.target;
+      dial = Dial({
+        target: game.target, spin: true, open: false,
+        onSpin(t, b) {
+          if (b) { if (!busy) { busy = true; seenOpen = false; } sync(); return; }
+          const was = busy; busy = false;
+          G.setTarget(game, t);
+          if (dial && dial.isOpen()) seenOpen = true;
+          if (was || game.target !== saved) { saved = game.target; save('game', game); }
+          sync();
+        },
+        onToggle: opened
+      });
       input.oninput = () => { go.textContent = input.value.trim() ? 'Hedefi gizle' : 'Sesli söyleyeceğim'; };
       input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-      show(h('div', { class: 'screen' }, bar(), Dial({ target: game.target }), ends(game.card),
-        !game.swapped && game.cards.length > 1
-          ? btn('Kartı değiştir (1 hak)', () => { const v = input.value; step(() => G.swap(game))(); const n = app.querySelector('input'); n.value = v; n.oninput(); }, 'link')
-          : null,
-        h('label', { class: 'field p' + game.giver }, 'Kırmızı noktaya denk gelen ipucun', input),
-        h('div', { class: 'grow' }), go));
+      const swap = !game.swapped && game.cards.length > 1 && dugme('Kartı değiştir', () => {
+        if (!G.swap(game)) return;
+        markSeen(); save('game', game); ends.guncelle(game.card); swap.remove();
+      }, 'bos');
+      goster('o' + game.giver, h('div', { class: 'it' },
+        ust(`${game.players[game.giver]} ipucu veriyor`, tur()), dial, ends,
+        h('div', { class: 'yan' }, toggle, swap), hint, input), go);
+      app.className = 'dar';
+      sync();
     },
-    handoffGuesser: () => handoff(1 - game.giver, 'Tahmin sırası sende.', 'İpucunu göster', () => G.startGuess(game)),
+
+    // --- 6. Tahmin ---
     guess() {
       let value = 50;
-      const go = btn('Tahmin et', step(() => G.makeGuess(game, value)));
+      const go = dugme('Tahmin et', step(() => G.makeGuess(game, value)));
       go.disabled = true;
-      show(h('div', { class: 'screen' }, bar(),
-        h('div', { class: 'clue' }, h('p', { class: 'mute' }, who(game.giver), game.clue ? ' diyor ki' : ' ipucunu sesli söylüyor'),
-          game.clue && h('div', { class: 'big' }, game.clue)),
-        Dial({ cover: 'closed', guess: 50, onMove(v, tick) { value = v; go.disabled = false; if (tick) buzz(0); } }),
-        ends(game.card), h('p', { class: 'mute clue' }, 'İbreyi parmağınla çevir.'),
-        h('div', { class: 'grow' }), go));
+      const dial = Dial({ target: null, guess: 50, aim: true, onAim(v) { value = v; go.disabled = false; } });
+      goster('o' + (1 - game.giver), h('div', { class: 'it' },
+        ust(`${game.players[1 - game.giver]} tahmin ediyor`, tur()),
+        h('div', { class: 'ipucu' }, h('p', {}, game.clue ? `${game.players[game.giver]} diyor ki` : `${game.players[game.giver]} ipucunu sesli söylüyor`),
+          game.clue && h('b', {}, game.clue)),
+        dial, uclar(game.card), h('p', { class: 'kucuk orta-yazi' }, 'İbreyi parmağınla çevir.')), go);
     },
+
+    // --- 7. Açılış ---
     reveal() {
       const r = game.history[game.history.length - 1];
       const text = { 4: 'Tam isabet!', 3: 'Çok yakın!', 2: 'Fena değil', 0: 'Bu sefer olmadı' }[r.points];
-      show(h('div', { class: 'screen' }, bar(),
-        h('div', { class: 'clue' }, h('p', { class: 'mute' }, who(r.giver), r.clue ? ' demişti ki' : ' sesli söylemişti'), r.clue && h('div', { class: 'big' }, r.clue)),
-        Dial({ target: r.target, cover: 'opening', guess: r.guess }), ends(r.card),
-        h('div', { class: 'result late', role: 'status' }, h('div', { class: 'big' }, text), h('p', { class: 'mute' }, r.points ? `+${r.points} puan` : 'Puan yok')),
-        h('div', { class: 'grow' }), btn(game.round < G.ROUNDS ? 'Sıradaki tur' : 'Sonucu gör', step(() => G.next(game)))));
-      setTimeout(() => buzz(r.points || 1), 800);
+      const sonuc = h('div', { class: 'sonuc gizli', role: 'status' }, h('h2', {}, text), h('p', {}, r.points ? `+${r.points} puan` : 'Puan yok'));
+      const dial = Dial({ target: r.target, guess: r.guess, open: false });
+      goster('ortak', h('div', { class: 'it' },
+        ust('Tur ' + tur(), `${G.score(game)} puan`),
+        h('div', { class: 'ipucu' }, h('p', {}, `${game.players[r.giver]} ${r.clue ? 'demişti ki' : 'sesli söylemişti'}`), r.clue && h('b', {}, r.clue)),
+        dial, uclar(r.card), sonuc),
+        dugme(game.round < G.ROUNDS ? 'Sıradaki tur' : 'Sonucu gör', step(() => G.next(game))));
+      later(400, () => dial.setOpen(true));
+      later(1300, () => { sonuc.classList.remove('gizli'); sonuc.classList.add('patla'); buzz(r.points || 1); });
     },
+
+    // --- 8. Bitiş ---
     done() {
       const s = G.score(game);
       const text = s >= 34 ? 'Resmen aynı kafa.' : s >= 26 ? 'Birbirinizin aklını okuyorsunuz.' : s >= 17 ? 'Aynı frekansa yakınsınız.' : s >= 8 ? 'Arada parazit var.' : 'Zıt kutuplar birbirini çeker.';
       const by = i => game.history.filter(x => x.giver !== i).reduce((t, x) => t + x.points, 0);
-      show(h('div', { class: 'screen' },
-        h('div', { class: 'total' }, s, h('span', {}, ' / 40')),
-        h('h2', {}, text), isRecord && h('p', {}, 'Yeni rekorunuz!'),
-        h('p', { class: 'mute' }, 'Tahminlerden gelen puan: ', who(0), ` ${by(0)}, `, who(1), ` ${by(1)}`),
-        btn('Bir daha oyna', () => { game = G.newGame(game.players, pool().length ? pool() : game.cards, load('seen', [])); save('game', game); render(); }),
-        btn('Ana ekran', back, 'secondary'),
-        h('ul', { class: 'history' }, game.history.map(x => h('li', {}, h('span', {}, x.clue || 'Sesli ipucu'), h('b', {}, x.points),
-          h('small', {}, `${x.card[0]} ↔ ${x.card[1]}`))))));
+      goster('ortak', h('div', { class: 'it' },
+        h('div', { class: 'buyuksayi' }, String(s), h('span', {}, ' / 40')),
+        h('h2', { class: 'orta-yazi' }, text),
+        isRecord && h('p', { class: 'orta-yazi' }, 'Yeni rekorunuz!'),
+        h('p', { class: 'kucuk orta-yazi' }, `Tahminlerden gelen puan: ${game.players[0]} ${by(0)}, ${game.players[1]} ${by(1)}`),
+        !isRecord && load('best', 0) > 0 && h('p', { class: 'kucuk orta-yazi' }, `Rekorunuz: ${load('best', 0)}/40`),
+        h('div', { class: 'liste' }, game.history.map(x => h('div', { class: 'satir' },
+          h('span', {}, h('b', {}, x.clue || 'Sesli ipucu'), h('small', {}, `${x.card[0]} ↔ ${x.card[1]}`)),
+          h('span', { class: 'puan' }, String(x.points)))))),
+        dugme('Bir daha oyna', () => { game = G.newGame(game.players, pool().length ? pool() : game.cards, load('seen', [])); save('game', game); render(); }),
+        dugme('Ana ekran', back, 'bos'));
     }
   };
 
@@ -174,6 +260,7 @@
 
   function render() {
     if (screen === 'home') home();
+    else if (screen === 'decks') decksScreen();
     else if (screen === 'cards') cards();
     else phases[game.phase]();
   }
