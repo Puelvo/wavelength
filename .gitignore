@@ -1,0 +1,6 @@
+build/
+*.apk
+*.idsig
+# İmza anahtarı: asla yükleme
+*.keystore
+.claude/settings.local.json
