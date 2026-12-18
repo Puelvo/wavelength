@@ -69,3 +69,20 @@ test('hedefi yalnız ipucu aşamasında çark belirler', () => {
   G.setTarget(s, 130); assert.equal(s.target, 95); G.setTarget(s, NaN); assert.equal(s.target, 95);
   G.giveClue(s, 'x'); G.setTarget(s, 50); assert.equal(s.target, 95);
 });
+test('kartsız oyun: sıra, puan ve bitiş aynı, kart yok', () => {
+  const s = G.newGame(['A', 'B'], [], [], true);
+  const givers = [];
+  for (let i = 0; i < 10; i++) {
+    assert.equal(s.card, null); givers.push(s.giver);
+    G.showTarget(s); assert.ok(!G.swap(s)); G.setTarget(s, 40);
+    G.giveClue(s, ''); G.startGuess(s); G.makeGuess(s, i % 2 ? 40 : 45); G.next(s);
+  }
+  assert.equal(s.phase, 'done'); assert.equal(G.score(s), 35);
+  assert.deepEqual(givers, [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
+});
+test('kartsız oyun kayıttan devam eder, kartlı oyunda kart şart', () => {
+  const s = G.newGame(['A', 'B'], [], [], true); G.showTarget(s);
+  const k = G.resume(JSON.parse(JSON.stringify(s)));
+  assert.equal(k.phase, 'handoffGiver'); assert.equal(k.serbest, true);
+  const c = start(); c.card = null; assert.equal(G.resume(c), null);
+});

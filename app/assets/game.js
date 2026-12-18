@@ -20,6 +20,7 @@
     return a;
   }
   function draw(s) {
+    if (s.serbest) return; // kartsız oyun: soruyu oyuncular yüz yüze sorar
     if (!s.deck.length) {
       const rest = s.cards.filter(c => !s.card || key(c) !== key(s.card));
       s.deck = shuffle(rest.length ? rest : s.cards);
@@ -32,10 +33,10 @@
     s.clue = ''; s.guess = null; s.swapped = false;
     s.phase = 'handoffGiver';
   }
-  function newGame(players, cards, seen = []) {
+  function newGame(players, cards, seen = [], serbest = false) {
     const old = new Set(seen);
     const s = {
-      players, cards, card: null, round: 1, giver: 0, history: [],
+      players, cards, serbest, card: null, round: 1, giver: 0, history: [],
       deck: [...shuffle(cards.filter(c => !old.has(key(c)))), ...shuffle(cards.filter(c => old.has(key(c))))]
     };
     deal(s);
@@ -73,7 +74,7 @@
   // Kayıttan dönüşte telefonu kimin tuttuğu bilinmez: gizli ekranlar el değiştirme ekranına döner.
   function resume(s) {
     const ok = ['handoffGiver', 'clue', 'handoffGuesser', 'guess', 'reveal'];
-    if (!s || !ok.includes(s.phase) || !s.card || !s.history) return null;
+    if (!s || !ok.includes(s.phase) || (!s.card && !s.serbest) || !s.history) return null;
     if (s.phase === 'clue') s.phase = 'handoffGiver';
     if (s.phase === 'guess') s.phase = 'handoffGuesser';
     return s;

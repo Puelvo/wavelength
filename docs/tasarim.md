@@ -22,3 +22,6 @@ Kapsam dışı: çevrimiçi oyun, hesap, mağaza yayını.
 - Dönen noktalar eşit aralıklıdır, perde kapalıyken hedefi ele vermez.
 - Tahmin ekranında hedef sayfaya hiç çizilmez.
 - Sesler dosyasız, Web Audio ile üretilir; ana ekrandan kapatılır.
+
+## 1.3
+- "Sadece çark" artık sıralı ve puanlı: kartlı oyunla aynı kurallar, kart ve ipucu kutusu yok. Rekoru ayrı tutulur.

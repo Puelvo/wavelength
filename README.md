@@ -3,7 +3,7 @@
 İki kişinin tek telefonda oynadığı, Wavelength masa oyunundan esinlenen Türkçe Android oyunu. İnternetsiz ve reklamsız çalışır.
 
 - **Kartlı oyun:** Biri çarkı elle çevirir, perdeyi açıp gizli hedefe bakar ve ipucu verir. Diğeri ibreyi çevirip tahmin eder. 10 turda en çok 40 ortak puan toplanır.
-- **Sadece çark:** Kart ve puan yok. Soruları oyuncular yüz yüze sorar, telefon yalnızca çarktır.
+- **Sadece çark:** Kart yok; soruları ve iki ucu oyuncular yüz yüze söyler. Sırayı ve puanı uygulama tutar.
 
 ## Derleme
 
@@ -20,7 +20,7 @@ Android SDK (build-tools 36.0.0, platform 36), JDK 17 ve Git Bash gerekir:
 
 ## Dosyalar
 
-- `app/assets/`: oyun (`game.js` kurallar, `cards.js` kartlar, `dial.js` çark, `ses.js` sesler, `cark.js` "Sadece çark" modu, `ui.js` ekranlar)
+- `app/assets/`: oyun (`game.js` kurallar, `cards.js` kartlar, `dial.js` çark, `ses.js` sesler, `ui.js` ekranlar)
 - `app/java/`: oyunu açan Android kabuğu
 - `docs/tasarim.md`: kısa tasarım notu
 
