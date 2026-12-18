@@ -32,7 +32,7 @@
   };
   const f = q => q[0].toFixed(2) + ' ' + q[1].toFixed(2);
   const wedge = (a, b, r) => `M${CX} ${CY}L${f(pt(a, r))}A${r} ${r} 0 0 1 ${f(pt(b, r))}Z`;
-  const HALF = `M${CX - RI} ${CY}A${RI} ${RI} 0 0 1 ${CX + RI} ${CY}Z`;
+  const half = r => `M${CX - r} ${CY}A${r} ${r} 0 0 1 ${CX + r} ${CY}Z`;
 
   const snd = (fn, ...a) => { try { if (window.Ses && window.Ses[fn]) window.Ses[fn](...a); } catch (_) {} };
   let lastBuzz = 0;
@@ -58,6 +58,7 @@
     const svg = el('svg', { viewBox: `0 0 400 ${H}`, class: 'cark' });
     const id = 'cl' + Math.random().toString(36).slice(2);
     el('rect', { x: 0, y: 0, width: 400, height: CY }, el('clipPath', { id }, el('defs', {}, svg)));
+    el('path', { d: half(RI) }, el('clipPath', { id: id + 'y' }, svg.firstChild));
     const clip = el('g', { 'clip-path': `url(#${id})` }, svg);
 
     // Gövde, çevresindeki sabit gösterge çizgileri ve krem yüz
@@ -76,13 +77,15 @@
       const [x, y] = pt(i * 100 / 18, RO - 10);
       el('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: 3.5, fill: '#4FC3C0' }, rim);
     }
-    el('path', { d: HALF, fill: KREM }, clip);
+    el('path', { d: half(RI), fill: KREM }, clip);
 
     let w = opts.target != null ? opts.target : 0; // çarkın sınırsız konumu
     const copies = [];
     if (opts.target != null) {
+      // Dilimler ve çizgileri yüzün dışına taşmasın; perde de yüzden 2 birim geniş.
+      const yuz = el('g', { 'clip-path': `url(#${id}y)` }, clip);
       for (let k = 0; k < 3; k++) {
-        const g = el('g', {}, clip);
+        const g = el('g', {}, yuz);
         for (const [a, b, n, col] of BANDS) {
           el('path', { d: wedge(a, b, RI), fill: col, stroke: KREM, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
           const c = (a + b) / 2, [x, y] = pt(c, 128);
@@ -110,12 +113,13 @@
       kapak.style.transformBox = 'view-box';
       kapak.style.transformOrigin = `${CX}px ${CY}px`;
       kapak.style.transition = 'none';
-      el('path', { d: HALF, fill: '#4FC3C0' }, kapak);
+      el('path', { d: half(RI + 2), fill: '#4FC3C0' }, kapak);
       paintCover();
       if (!reduced) setTimeout(() => { kapak.style.transition = 'transform .5s cubic-bezier(.4,.1,.2,1)'; }, 0);
     }
 
-    // İbre ve taban
+    // İbre ve taban: gövde rengindeki çizgi, perdenin düz kenarından sızıntıyı kapatır
+    el('line', { x1: CX - RI - 3, y1: CY, x2: CX + RI + 3, y2: CY, stroke: GOVDE, 'stroke-width': 3 }, svg);
     let needle = null, value = hasNeedle ? clamp(opts.guess, 0, 100) : 0;
     if (hasNeedle) {
       needle = el('g', {}, svg);
