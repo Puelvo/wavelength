@@ -69,7 +69,7 @@
       h('span', {}, label), h('small', {}, n + ' kart'));
     check();
     show(h('div', { class: 'screen' },
-      h('h1', {}, 'Aynı', h('br'), 'Kafa'),
+      h('h1', {}, 'Wavelength'),
       Dial({ target: 64 }),
       h('p', {}, 'Biriniz ipucu verir, diğeriniz ibreyi çevirir. Bakalım ne kadar aynı kafadasınız.'),
       best > 0 && h('p', { class: 'mute' }, `Rekorunuz: ${best}/40`),

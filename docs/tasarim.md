@@ -1,4 +1,4 @@
-# Aynı Kafa: tasarım ve plan
+# Wavelength: tasarım ve plan
 Amaç: iki kişinin tek telefonda, yan yana, internetsiz oynadığı işbirlikçi tahmin oyunu.
 
 Yaklaşımlar: tek telefon (seçilen) / iki telefon + sunucu (daha büyük iş, internet ister).

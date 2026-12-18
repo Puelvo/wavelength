@@ -16,7 +16,7 @@ body {
   padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 18px;
 }
 h1, h2, .big { font-family: var(--cond); font-weight: 700; line-height: 1; overflow-wrap: anywhere; }
-h1 { font-size: 68px; letter-spacing: -2px; }
+h1 { font-size: clamp(44px, 17vw, 72px); letter-spacing: -2px; }
 h2 { font-size: 34px; }
 .mute { color: var(--mute); }
 .grow { flex: 1; }
